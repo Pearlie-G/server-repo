@@ -1,6 +1,7 @@
 const router = require('express').Router();
-const db = require('../config/db'); // עולים למעלה ל-server ואז נכנסים ל-config
+const db = require('../config/db'); 
 const authMiddleware = require('../middleware/auth');
+const { postValidation } = require('../middleware/validation');
 
 router.get('/', async (req, res) => {
   try {
@@ -43,7 +44,7 @@ router.get('/:id/comments', async (req, res) => {
   }
 });
 
-router.post('/', authMiddleware, async (req, res) => {
+router.post('/', authMiddleware, postValidation, async (req, res) => {
   try {
     const { title, body } = req.body;
     const [result] = await db.query(
@@ -56,13 +57,18 @@ router.post('/', authMiddleware, async (req, res) => {
   }
 });
 
-router.put('/:id', authMiddleware, async (req, res) => {
+router.put('/:id', authMiddleware, postValidation, async (req, res) => {
   try {
-    const [rows] = await db.query('SELECT user_id FROM posts WHERE id = ?', [req.params.id]);
-    if (!rows.length) return res.status(404).json({ error: 'Post not found' });
-    if (rows[0].user_id !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
     const { title, body } = req.body;
-    await db.query('UPDATE posts SET title = ?, body = ? WHERE id = ?', [title, body, req.params.id]);
+    const [result] = await db.query(
+      'UPDATE posts SET title = ?, body = ? WHERE id = ? AND user_id = ?',
+      [title, body, req.params.id, req.user.id]
+    );
+    
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Post not found or forbidden' });
+    }
+    
     res.json({ message: 'Post updated' });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -71,10 +77,15 @@ router.put('/:id', authMiddleware, async (req, res) => {
 
 router.delete('/:id', authMiddleware, async (req, res) => {
   try {
-    const [rows] = await db.query('SELECT user_id FROM posts WHERE id = ?', [req.params.id]);
-    if (!rows.length) return res.status(404).json({ error: 'Post not found' });
-    if (rows[0].user_id !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
-    await db.query('DELETE FROM posts WHERE id = ?', [req.params.id]);
+    const [result] = await db.query(
+      'DELETE FROM posts WHERE id = ? AND user_id = ?',
+      [req.params.id, req.user.id]
+    );
+    
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Post not found or forbidden' });
+    }
+    
     res.json({ message: 'Post deleted' });
   } catch (err) {
     res.status(500).json({ error: err.message });

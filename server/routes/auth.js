@@ -1,9 +1,10 @@
 const router = require('express').Router();
-const db = require('../config/db'); // עולים למעלה ל-server ואז נכנסים ל-config
+const db = require('../config/db');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const { loginValidation } = require('../middleware/validation');
 
-router.post('/login', async (req, res) => {
+router.post('/login', loginValidation, async (req, res) => {
   const { username, password } = req.body;
   try {
     const [rows] = await db.query(
